@@ -127,9 +127,9 @@ const hold=()=>{gl.activeTexture(33986);gl.copyTexImage2D(3553,0,6408,0,0,cv.wid
 async function open(){stream&&stream.getTracks().forEach(x=>x.stop());
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:front?'user':'environment',width:{ideal:S.res>1080?3840:1920},height:{ideal:S.res>1080?2160:1080},frameRate:{ideal:30}},audio:{echoCancellation:false,noiseSuppression:false}});
  v.srcObject=stream;await v.play();msg=''}catch(e){msg='Camera blocked. Allow camera and microphone in Android settings, then reopen.'}}
-function draw(now){requestAnimationFrame(draw);const c=C[cam];let fps=tech==3?S.stepfps:S.fps;
- if(now-last<1000/fps-4||!v.videoWidth)return show();last=now;
- const a=+c[2],w=Math.min(v.videoWidth,Math.round(S.res*16/9)),h=Math.round(w/a/2)*2;
+function draw(now){requestAnimationFrame(draw);const c=C[cam];let fps=tech==3?S.stepfps:(live&&live.fps||S.fps);
+ if(now-last<1000/fps-4||!v.videoWidth)return show();last=now;const B=S;S=custom(B);
+ const a=tall()?1/+c[2]:+c[2],w=Math.min(v.videoWidth,tall()?S.res:Math.round(S.res*16/9)),h=Math.round(w/a/2)*2;
  if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h;split=ghost=0;grid()}
  gl.viewport(0,0,w,h);const va=v.videoWidth/v.videoHeight;
  if(anim){const k=Math.min((now-anim.s)/anim.d,1);zoom=anim.a+(anim.b-anim.a)*k;if(k==1)anim=0}
@@ -140,7 +140,7 @@ function draw(now){requestAnimationFrame(draw);const c=C[cam];let fps=tech==3?S.
  f('gr',Math.max(0,S.grain+adj.Grain*.2));f('sat',+c[5]+adj.Colour);f('con',+c[6]+adj.Contrast*.5);f('war',+c[7]+adj.Warmth*.3);f('ex',adj.Exposure+S.ex);
  f('vig',+c[8]);f('weave',S.shake);f('lines',+c[10]);f('hal',+c[11]);f('mir',front?1:0);
  f('trail',tech==3||tech==13?S.trail:0);f('split',split);f('ghost',ghost&&!(mr&&mr.state=='recording')?1:0);
- gl.drawArrays(4,0,3);gl.activeTexture(33985);gl.copyTexImage2D(3553,0,6408,0,0,w,h,0);show()}
+ gl.drawArrays(4,0,3);gl.activeTexture(33985);gl.copyTexImage2D(3553,0,6408,0,0,w,h,0);fx(now);S=B;show()}
 function show(){let m=[];if(mr&&mr.state=='recording'){const s=(Date.now()-t0)/1000|0;m.push('● '+(s/60|0)+':'+String(s%60).padStart(2,'0'))}
  if(tech==4)m.push((turn|0)+'°');if(tech==9)m.push('tilt '+(roll|0)+'°');if(tech==14)m.push('off vertical '+(down|0)+'°');
  m.push(zoom.toFixed(1)+'×',tool+' '+adj[tool].toFixed(1));$('meter').textContent=m.join('   ');
@@ -160,7 +160,7 @@ cv.onpointermove=e=>{if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y,K=Obje
  if(p.axis=='x')adj[tool]=Math.max(-1,Math.min(1,p.v+dx/250));if(p.axis=='y')tool=K[Math.max(0,Math.min(4,p.n+Math.round(dy/45)))]};
 cv.onpointerup=cv.onpointercancel=()=>p=0;
 addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity,r=e.rotationRate,now=performance.now(),dt=Math.min((now-lastM)/1000,.1);lastM=now;
- if(g&&g.x!=null){roll=Math.atan2(g.y,Math.abs(g.x))*57.3;down=Math.acos(Math.max(-1,Math.min(1,g.z/(Math.hypot(g.x,g.y,g.z)||1))))*57.3}
+ if(g&&g.x!=null){roll=Math.atan2(tall()?g.x:g.y,Math.abs(tall()?g.y:g.x))*57.3;down=Math.acos(Math.max(-1,Math.min(1,g.z/(Math.hypot(g.x,g.y,g.z)||1))))*57.3}
  if(r){speed=Math.hypot(r.alpha,r.beta,r.gamma);if(tech==4&&speed>4)turn+=speed*dt}});
 async function save(blob,name){const A=window.Android;if(!A)return;A.begin(name,blob.type.split(';')[0]);
  for(let i=0;i<blob.size;i+=393216){const u=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob.slice(i,i+393216))});A.chunk(u.slice(u.indexOf('base64,')+7))}A.end()}
@@ -205,3 +205,4 @@ $('help').onclick=()=>manual('<h2>Manual</h2><p>Swipe the strip to preview a cam
 if(!localStorage.seen){localStorage.seen=1;manual('<h2>Welcome to RetroReel</h2><p>Pick a classic camera, pick a shot, press record. Tap ? any time for the manual.</p>');setTimeout(()=>$('man').style.display='none',3000)}
 open().then(()=>{fill();requestAnimationFrame(draw)});
 </script>
+<script src=ui.js></script>
