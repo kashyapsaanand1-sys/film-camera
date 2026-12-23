@@ -1,0 +1,160 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+:root{--k:#17130f;--c:#e9dfc8;--r:#e5432b;--a:#f2a93b}
+*{box-sizing:border-box;margin:0;user-select:none}
+body{background:#000;color:var(--c);font:13px sans-serif-condensed,sans-serif;height:100vh;overflow:hidden}
+canvas,#rev{position:fixed;inset:0;width:100%;height:100%;object-fit:contain}
+canvas{touch-action:none}
+#info{position:fixed;top:8px;left:12px;max-width:52%;background:#17130fcc;border-left:3px solid var(--a);padding:8px 10px}
+#info b{display:block;font:700 16px serif}
+#meter{position:fixed;top:10px;right:100px;color:var(--a);font-size:15px;text-shadow:0 1px 3px #000}
+#level{position:fixed;left:35%;right:35%;top:50%;height:1px;background:var(--a);pointer-events:none}
+#dock{position:fixed;left:0;right:90px;bottom:0;background:linear-gradient(#0000,#17130f 40%)}
+#strip{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px;padding:6px 45%;scrollbar-width:none}
+.it{flex:0 0 112px;height:54px;scroll-snap-align:center;border:1px solid #e9dfc855;border-radius:6px;padding:5px;background:#17130f}
+.it.on{background:var(--c);color:var(--k);transform:translateY(-4px);transition:.2s}
+button{font:inherit;color:var(--c);background:#2b241d;border:1px solid #e9dfc866;border-radius:20px;padding:7px 12px}
+#tabs{display:flex;gap:6px;justify-content:center}
+#side{position:fixed;right:8px;top:0;bottom:0;width:76px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px}
+#rec{width:70px;height:70px;border-radius:50%;background:var(--r);border:6px double var(--c)}
+#rec.on{border-radius:18px}
+#review{position:fixed;inset:0;background:#000;display:none;z-index:2}
+#review div{position:absolute;bottom:12px;width:100%;text-align:center}
+small{display:block;opacity:.6;font-size:10px;text-align:center}
+</style>
+<canvas id=cv></canvas><div id=level></div><div id=info></div><div id=meter></div>
+<div id=dock><div id=tabs><button id=tc>Cameras</button><button id=tt>Techniques</button></div><div id=strip></div>
+<small>Vibe coded by Claude &amp; Saanand Kashyap</small></div>
+<div id=side><button id=act>Action</button><button id=rec aria-label=Record></button><button id=still>Still</button><button id=flip>Flip</button></div>
+<div id=review><video id=rev controls playsinline></video><div><button id=save>Save clip</button> <button id=drop>Discard</button></div></div>
+<script>
+const $=i=>document.getElementById(i);
+// name, format, aspect, fps, grain, saturation, contrast, warmth, vignette, weave, lines(0=full), halation
+const C=`Bell & Howell 2709|35mm|1.33|16|.16|0|1.2|0|.7|3|720|.4
+Mitchell NC|35mm|1.37|24|.11|0|1.15|0|.5|1.5|900|.3
+Mitchell BNC|35mm blimped|1.37|24|.09|0|1.1|0|.4|1|900|.3
+Arriflex 35 II|35mm|1.66|24|.09|.95|1.12|.05|.35|1.5|0|.2
+Arriflex 16SR|16mm|1.66|24|.14|.95|1.1|.05|.35|1.5|720|.25
+ARRI 435|35mm|1.85|24|.06|1|1.1|.02|.25|.6|0|.15
+ARRICAM LT|35mm|2.39|24|.06|1|1.08|.03|.25|.4|0|.15
+Panaflex XL2|35mm anamorphic|2.39|24|.055|1.02|1.1|.05|.3|.4|0|.25
+Panavision System 65|65mm|2.2|24|.03|1.05|1.08|.03|.15|.3|0|.1
+ARRI 765|65mm|2.2|24|.025|1.03|1.06|.02|.15|.3|0|.1
+IMAX 15/70|65mm horizontal|1.43|24|.015|1.08|1.1|0|.1|.2|0|.05
+VistaVision|35mm horizontal|1.5|24|.03|1.1|1.1|.03|.2|.4|0|.1
+Bolex H16|16mm|1.33|24|.17|.9|1.15|.08|.6|3|640|.35
+Aaton XTR Prod|16mm|1.66|24|.13|.95|1.08|.03|.3|1|720|.2
+Beaulieu 4008 ZM II|Super 8|1.33|18|.24|1.15|1.2|.12|.7|4|480|.45
+Canon Scoopic 16|16mm|1.33|24|.15|1|1.12|.06|.45|2|640|.25
+Sony VX1000|MiniDV|1.33|30|.04|1.15|1.15|-.03|0|0|480|0
+Sony TRV900|MiniDV|1.33|30|.04|1.1|1.12|-.02|0|0|480|0
+Canon XL1|MiniDV|1.33|30|.05|1.12|1.1|.06|0|0|480|.1
+Panasonic DVX100|DV 24p|1.33|24|.035|1|1.08|.03|.05|0|480|.1
+Sony HVR-Z1E|HDV|1.78|25|.025|1.08|1.15|-.02|0|0|1080|0
+Panasonic HVX200|DVCPRO HD|1.78|24|.025|1.05|1.1|.04|0|0|720|.05
+CineAlta F35|Digital CCD|1.78|24|.012|1|1.05|0|.05|0|0|.05
+RED ONE MX|Digital|1.78|24|.018|.95|1.15|-.03|.1|0|0|0
+Alexa Classic|ALEV III|1.78|24|.015|.95|.98|.04|.08|0|0|.1
+Alexa Mini LF|Large format|1.5|24|.01|.97|1|.03|.1|0|0|.1
+Alexa 65|Large format|2.11|24|.008|.98|1.02|.02|.08|0|0|.08
+Alexa 35|ALEV 4|1.78|24|.01|1|.96|.03|.06|0|0|.1
+Sony F65|8K|1.9|24|.006|1.08|1.05|0|0|0|0|0
+Sony Venice 2|Full frame|1.5|24|.008|1|1.02|.01|.05|0|0|.05
+RED V-Raptor XL|Large format|1.9|24|.008|1.04|1.12|-.02|.05|0|0|0
+RED Komodo|Super 35|1.9|24|.012|1.02|1.12|-.02|.05|0|0|0
+URSA Mini Pro 12K|RGBW|1.78|24|.01|1.03|1.04|0|0|0|0|0
+Canon C300|Super 35|1.78|24|.015|1.04|1.04|.07|.05|0|0|.05
+Panavision Genesis|Digital CCD|1.78|24|.018|1|1.08|.03|.1|0|0|.1`.split('\n').map(s=>s.split('|'));
+// name, how to shoot, action button effect
+const T=[
+['Clean shot','Drag up or down on the picture to pick a control, sideways to set it.'],
+['Dolly zoom','Frame a face. Press Action, then walk BACK steadily for 4 s as it zooms in. Keep the face the same size.',[1,2,4000]],
+['Smash zoom','Lock on the eyes, press Action. Hold dead still.',[1,2.6,350]],
+['Wong Kar-wai step print','Low frame rate with trails. Let people move; keep the phone steady.'],
+['360° orbit','Press Action and walk a full circle, subject centred. The meter estimates degrees turned.'],
+['Whip pan','Flick sideways fast. Blur follows your speed. End on a landing point.'],
+['Long take','Rehearse the route, press record, watch the timer. No cuts.'],
+['Snorricam','Front camera. Hold at arm’s length or use a chest rig, keep your face in the circle.'],
+['Crash zoom','Press Action on the dramatic beat.',[1,3,140]],
+['Dutch angle','Tilt until the meter reads about 20°.'],
+['Bullet time (assisted)','One phone can’t do true bullet time. Subject holds still, you orbit, press Action to freeze a beat.'],
+['Vertigo tracking','Press Action and walk TOWARD the subject for 6 s as it zooms out.',[2.2,1,6000]],
+['Split diopter (composite)','Focus on the near subject on the left, press Action to freeze that half, then tap-focus or reframe the far side. Tripod needed. Press again to clear.'],
+['Frame blending','Trails from blended frames. Best with lights and dancers.'],
+['God’s eye','Point straight down until the meter reads 0°.'],
+['Match cut','Press Action to store a ghost of this frame. Line up your next shot over it.']];
+const cv=$('cv'),gl=cv.getContext('webgl',{preserveDrawingBuffer:true}),v=document.createElement('video');v.muted=true;v.playsInline=true;
+let cam=6,tech=0,mode=0,zoom=1,anim,stream,front=false,mr,parts=[],clip,t0=0,last=0,freeze=0,split=0,ghost=0,turn=0,speed=0,roll=0,down=90,lastM=0,msg='';
+const adj={Exposure:0,Contrast:0,Colour:0,Warmth:0,Grain:0};let tool='Exposure';
+function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o}
+const pr=gl.createProgram();
+gl.attachShader(pr,sh(35633,'attribute vec2 p;varying vec2 u;void main(){u=p*.5+.5;gl_Position=vec4(p,0,1);}'));
+gl.attachShader(pr,sh(35632,`precision mediump float;varying vec2 u;uniform sampler2D V,P,H;uniform vec2 crop;
+uniform float t,z,blur,gr,sat,con,war,vig,weave,lines,hal,trail,split,ghost,ex,mir;
+float n(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2))+t)*43758.5);}
+void main(){vec2 q=(u-.5)*crop/z;if(mir>.5)q.x=-q.x;q+=.5+weave*vec2(sin(t*13.),sin(t*17.))*.0006;
+if(lines>0.)q.y=(floor(q.y*lines)+.5)/lines;
+vec3 c=vec3(0),g=vec3(0);for(int i=0;i<5;i++){float k=float(i)-2.;c+=texture2D(V,q+vec2(k*blur,0)).rgb;
+g+=max(texture2D(V,q+vec2(k*.006,k*.004)).rgb-.75,0.);}c/=5.;c+=g*hal*vec3(1,.35,.15);
+c*=exp2(ex);c=(c-.5)*con+.5;float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,sat);c+=vec3(war,0,-war)*.5;
+c*=1.-vig*pow(length(u-.5)*1.25,3.);c+=(n(floor(gl_FragCoord.xy/1.5))-.5)*gr*(1.2-l);
+c=mix(c,texture2D(P,u).rgb,trail);if(split>.5&&u.x<.5)c=texture2D(H,u).rgb;
+if(ghost>.5)c=mix(c,texture2D(H,u).rgb,.35);gl_FragColor=vec4(c,1);}`));
+gl.linkProgram(pr);gl.useProgram(pr);
+gl.bindBuffer(34962,gl.createBuffer());gl.bufferData(34962,new Float32Array([-1,-1,3,-1,-1,3]),35044);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,5126,false,0,0);
+const U=n=>gl.getUniformLocation(pr,n);
+const tex=[0,1,2].map(i=>{const x=gl.createTexture();gl.activeTexture(33984+i);gl.bindTexture(3553,x);for(const[k,w]of[[10240,9729],[10241,9729],[10242,33071],[10243,33071]])gl.texParameteri(3553,k,w);gl.texImage2D(3553,0,6408,1,1,0,6408,5121,null);return x});
+['V','P','H'].forEach((n,i)=>gl.uniform1i(U(n),i));
+const hold=()=>{gl.activeTexture(33986);gl.copyTexImage2D(3553,0,6408,0,0,cv.width,cv.height,0)};
+async function open(){stream&&stream.getTracks().forEach(x=>x.stop());
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:front?'user':'environment',width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:{echoCancellation:false,noiseSuppression:false}});
+ v.srcObject=stream;await v.play();msg=''}catch(e){msg='Camera blocked. Allow camera and microphone in Android settings, then reopen.'}}
+function draw(now){requestAnimationFrame(draw);const c=C[cam];let fps=+c[3];if(tech==3)fps=8;
+ if(now-last<1000/fps-4||!v.videoWidth)return show();last=now;
+ const a=+c[2],w=Math.min(v.videoWidth,1920),h=Math.round(w/a/2)*2;
+ if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h;split=ghost=0}
+ gl.viewport(0,0,w,h);const va=v.videoWidth/v.videoHeight;
+ if(anim){const k=Math.min((now-anim.s)/anim.d,1);zoom=anim.a+(anim.b-anim.a)*k;if(k==1)anim=0}
+ if(now>freeze){gl.activeTexture(33984);gl.pixelStorei(37440,true);gl.texImage2D(3553,0,6408,6408,5121,v)}
+ const f=(n,x)=>gl.uniform1f(U(n),x);
+ gl.uniform2f(U('crop'),Math.min(1,a/va),Math.min(1,va/a));
+ f('t',(now/1000)%10);f('z',zoom);f('blur',tech==5?Math.min(speed/6000,.05):0);
+ f('gr',Math.max(0,+c[4]+adj.Grain*.2));f('sat',+c[5]+adj.Colour);f('con',+c[6]+adj.Contrast*.5);f('war',+c[7]+adj.Warmth*.3);f('ex',adj.Exposure);
+ f('vig',+c[8]);f('weave',+c[9]);f('lines',+c[10]);f('hal',+c[11]);f('mir',front?1:0);
+ f('trail',tech==3?.6:tech==13?.75:0);f('split',split);f('ghost',ghost&&!(mr&&mr.state=='recording')?1:0);
+ gl.drawArrays(4,0,3);gl.activeTexture(33985);gl.copyTexImage2D(3553,0,6408,0,0,w,h,0);show()}
+function show(){let m=[];if(mr&&mr.state=='recording'){const s=(Date.now()-t0)/1000|0;m.push('● '+(s/60|0)+':'+String(s%60).padStart(2,'0'))}
+ if(tech==4)m.push((turn|0)+'°');if(tech==9)m.push('tilt '+(roll|0)+'°');if(tech==14)m.push('off vertical '+(down|0)+'°');
+ m.push(zoom.toFixed(1)+'×',tool+' '+adj[tool].toFixed(1));$('meter').textContent=m.join('   ');
+ $('level').style.display=tech==9||tech==7?'block':'none';$('level').style.transform=`rotate(${-roll}deg)`}
+function info(){const c=C[cam],t=T[tech];$('info').innerHTML=`<b>${mode?t[0]:c[0]}</b>${msg||(mode?t[1]:`${c[1]}, ${c[2]}:1, ${c[3]} fps look (simulated)`)}`}
+let timer;
+function fill(){const s=$('strip'),L=mode?T:C;s.innerHTML='';L.forEach((x,i)=>{const d=document.createElement('div');d.className='it';d.textContent=x[0];d.onclick=()=>d.scrollIntoView({inline:'center',behavior:'smooth'});s.append(d)});
+ s.children[mode?tech:cam].scrollIntoView({inline:'center'});pick(mode?tech:cam)}
+function pick(i){if(mode){if(tech!=i){tech=i;zoom=1;anim=0;split=ghost=turn=0;if((i==7)!=front){front=i==7;open()}}}else cam=i;
+ [...$('strip').children].forEach((d,k)=>d.classList.toggle('on',k==i));info()}
+$('strip').onscroll=()=>{clearTimeout(timer);timer=setTimeout(()=>{const s=$('strip'),m=s.scrollLeft+s.clientWidth/2;let b=0,q=1e9;[...s.children].forEach((d,i)=>{const x=Math.abs(d.offsetLeft+56-s.offsetLeft-m);if(x<q){q=x;b=i}});pick(b)},80)};
+$('tc').onclick=()=>{mode=0;fill()};$('tt').onclick=()=>{mode=1;fill()};
+$('act').onclick=()=>{const t=T[tech],now=performance.now();if(t[2])anim={a:t[2][0],b:t[2][1],d:t[2][2],s:now};
+ else if(tech==4)turn=0;else if(tech==10)freeze=now+2000;else if(tech==12){split^=1;split&&hold()}else if(tech==15){ghost^=1;ghost&&hold()}else zoom=zoom>1?1:2};
+let p;cv.onpointerdown=e=>p={x:e.clientX,y:e.clientY,v:adj[tool],n:Object.keys(adj).indexOf(tool)};
+cv.onpointermove=e=>{if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y,K=Object.keys(adj);if(!p.axis&&Math.hypot(dx,dy)>12)p.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';
+ if(p.axis=='x')adj[tool]=Math.max(-1,Math.min(1,p.v+dx/250));if(p.axis=='y')tool=K[Math.max(0,Math.min(4,p.n+Math.round(dy/45)))]};
+cv.onpointerup=cv.onpointercancel=()=>p=0;
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity,r=e.rotationRate,now=performance.now(),dt=Math.min((now-lastM)/1000,.1);lastM=now;
+ if(g&&g.x!=null){roll=Math.atan2(g.y,Math.abs(g.x))*57.3;down=Math.acos(Math.max(-1,Math.min(1,g.z/(Math.hypot(g.x,g.y,g.z)||1))))*57.3}
+ if(r){speed=Math.hypot(r.alpha,r.beta,r.gamma);if(tech==4&&speed>4)turn+=speed*dt}});
+async function save(blob,name){const A=window.Android;if(!A)return;A.begin(name,blob.type.split(';')[0]);
+ for(let i=0;i<blob.size;i+=393216){const u=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob.slice(i,i+393216))});A.chunk(u.slice(u.indexOf('base64,')+7))}A.end()}
+$('rec').onclick=()=>{if(mr&&mr.state=='recording'){mr.stop();$('rec').className='';return}
+ if(!stream)return;const s=cv.captureStream(30);stream.getAudioTracks().forEach(x=>s.addTrack(x));
+ const type=['video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
+ parts=[];mr=new MediaRecorder(s,{mimeType:type,videoBitsPerSecond:24e6});mr.ondataavailable=e=>parts.push(e.data);
+ mr.onstop=()=>{clip=new Blob(parts,{type:type.split(';')[0]});$('rev').src=URL.createObjectURL(clip);$('review').style.display='block'};
+ mr.start(1000);t0=Date.now();$('rec').className='on'};
+$('save').onclick=async()=>{$('save').textContent='Saving…';await save(clip,'reel_'+Date.now()+(clip.type.includes('mp4')?'.mp4':'.webm'));$('save').textContent='Save clip';$('drop').click()};
+$('drop').onclick=()=>{$('rev').pause();$('review').style.display='none'};
+$('still').onclick=()=>cv.toBlob(b=>save(b,'still_'+Date.now()+'.jpg'),'image/jpeg',.95);
+$('flip').onclick=()=>{front=!front;open()};
+open().then(()=>{fill();requestAnimationFrame(draw)});
+</script>
