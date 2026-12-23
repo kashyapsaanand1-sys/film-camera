@@ -21,10 +21,19 @@ button{font:inherit;color:var(--c);background:#2b241d;border:1px solid #e9dfc866
 #review{position:fixed;inset:0;background:#000;display:none;z-index:2}
 #review div{position:absolute;bottom:12px;width:100%;text-align:center}
 small{display:block;opacity:.6;font-size:10px;text-align:center}
+#grid{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;stroke:#fff8;fill:none}
+#help{position:fixed;top:6px;right:24px;z-index:1}#side{top:36px;gap:6px}
+#sheet,#man{display:none;position:fixed;z-index:3;overflow:auto;background:#17130ff5;padding:14px}
+#sheet{top:0;bottom:0;right:0;width:min(360px,60%);border-left:4px solid var(--f)}
+#sheet label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:9px 0}
+#sheet input,#sheet select{width:55%;accent-color:var(--f)}
+#man{inset:8% 12%;border:1px solid var(--a);border-radius:12px;font-size:15px;line-height:1.5}
+#man button{float:right}
 </style>
 <canvas id=cv></canvas><div id=level></div><div id=info></div><div id=meter></div>
-<div id=dock><div id=tabs><button id=tc>Cameras</button><button id=tt>Techniques</button></div><div id=strip></div>
+<div id=dock><div id=tabs><button id=tc>Cameras</button><button id=tt>Techniques</button><button id=studio>Studio</button></div><div id=strip></div>
 <small>Vibe coded by Claude &amp; Saanand Kashyap</small></div>
+<svg id=grid></svg><button id=help aria-label=Manual>?</button><div id=sheet></div><div id=man></div>
 <div id=side><button id=act>Action</button><button id=rec aria-label=Record></button><button id=still>Still</button><button id=flip>Flip</button></div>
 <div id=review><video id=rev controls playsinline></video><div><button id=save>Save clip</button> <button id=drop>Discard</button></div></div>
 <script>
@@ -90,16 +99,25 @@ function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShade
 const pr=gl.createProgram();
 gl.attachShader(pr,sh(35633,'attribute vec2 p;varying vec2 u;void main(){u=p*.5+.5;gl_Position=vec4(p,0,1);}'));
 gl.attachShader(pr,sh(35632,`precision mediump float;varying vec2 u;uniform sampler2D V,P,H;uniform vec2 crop;
-uniform float t,z,blur,gr,sat,con,war,vig,weave,lines,hal,trail,split,ghost,ex,mir;
+uniform float t,z,blur,gr,sat,con,war,vig,weave,lines,hal,holes,burn,scr,flash,slip,vhs,ap,iso,asp,trail,split,ghost,ex,mir;
 float n(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2))+t)*43758.5);}
 void main(){vec2 q=(u-.5)*crop/z;if(mir>.5)q.x=-q.x;q+=.5+weave*vec2(sin(t*13.),sin(t*17.))*.0006;
-if(lines>0.)q.y=(floor(q.y*lines)+.5)/lines;
+q.y=fract(q.y+slip*step(.93,fract(t*.7))*.05);if(lines>0.)q.y=(floor(q.y*lines)+.5)/lines;
 vec3 c=vec3(0),g=vec3(0);for(int i=0;i<5;i++){float k=float(i)-2.;c+=texture2D(V,q+vec2(k*blur,0)).rgb;
-g+=max(texture2D(V,q+vec2(k*.006,k*.004)).rgb-.75,0.);}c/=5.;c+=g*hal*vec3(1,.35,.15);
+g+=max(texture2D(V,q+vec2(k*.006,k*.004)).rgb-.75,0.);}c/=5.;float e=ap*.012*smoothstep(.15,.6,length(u-.5));if(ap>0.){vec3 b=vec3(0);for(int i=0;i<8;i++){float a=float(i)*.785;b+=texture2D(V,q+vec2(cos(a),sin(a))*e).rgb;}c=mix(c,b/8.,step(.0001,e));}
+c.r=mix(c.r,texture2D(V,q+vec2(.006,0)).r,vhs);c.b=mix(c.b,texture2D(V,q-vec2(.006,0)).b,vhs);c+=g*hal*vec3(1,.35,.15);
 c*=exp2(ex);c=(c-.5)*con+.5;float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,sat);c+=vec3(war,0,-war)*.5;
+if(iso>=0.){float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));float h=fract(atan(1.732*(c.g-c.b),2.*c.r-c.g-c.b)/6.2832);
+float keep=(1.-smoothstep(.06,.1,abs(fract(h-iso+.5)-.5)))*smoothstep(.08,.2,mx-mn);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,keep);}
 c*=1.-vig*pow(length(u-.5)*1.25,3.);c+=(n(floor(gl_FragCoord.xy/1.5))-.5)*gr*(1.2-l);
 c=mix(c,texture2D(P,u).rgb,trail);if(split>.5&&u.x<.5)c=texture2D(H,u).rgb;
-if(ghost>.5)c=mix(c,texture2D(H,u).rgb,.35);gl_FragColor=vec4(c,1);}`));
+if(ghost>.5)c=mix(c,texture2D(H,u).rgb,.35);float k=floor(t*12.);
+c+=scr*.5*step(abs(u.x-fract(sin(k*7.3)*91.7)),.0012);
+c*=1.-scr*step(length((u-vec2(fract(sin(k*3.1)*57.),fract(sin(k*5.7)*33.)))*vec2(asp,1)),.008);
+float d=length((u-vec2(.9,.84))*vec2(asp,1));if(burn>.5&&mod(t,5.)<.17)c=mix(c,d<.035?vec3(.05,.02,0):vec3(1,.6,.15),1.-smoothstep(.04,.055,d));
+if(flash>.5&&mod(t,3.3)<.05)c=1.-c;
+if(holes>.5&&(u.x<.07||u.x>.93)){vec2 m=vec2(abs(u.x-.5)-.465,fract(u.y*6.)-.5);c=(abs(m.x)<.017&&abs(m.y)<.26)?vec3(.85,.82,.74):vec3(.03);}
+gl_FragColor=vec4(c,1);}`));
 gl.linkProgram(pr);gl.useProgram(pr);
 gl.bindBuffer(34962,gl.createBuffer());gl.bufferData(34962,new Float32Array([-1,-1,3,-1,-1,3]),35044);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,5126,false,0,0);
 const U=n=>gl.getUniformLocation(pr,n);
@@ -107,27 +125,27 @@ const tex=[0,1,2].map(i=>{const x=gl.createTexture();gl.activeTexture(33984+i);g
 ['V','P','H'].forEach((n,i)=>gl.uniform1i(U(n),i));
 const hold=()=>{gl.activeTexture(33986);gl.copyTexImage2D(3553,0,6408,0,0,cv.width,cv.height,0)};
 async function open(){stream&&stream.getTracks().forEach(x=>x.stop());
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:front?'user':'environment',width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:{echoCancellation:false,noiseSuppression:false}});
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:front?'user':'environment',width:{ideal:S.res>1080?3840:1920},height:{ideal:S.res>1080?2160:1080},frameRate:{ideal:30}},audio:{echoCancellation:false,noiseSuppression:false}});
  v.srcObject=stream;await v.play();msg=''}catch(e){msg='Camera blocked. Allow camera and microphone in Android settings, then reopen.'}}
-function draw(now){requestAnimationFrame(draw);const c=C[cam];let fps=+c[3];if(tech==3)fps=8;
+function draw(now){requestAnimationFrame(draw);const c=C[cam];let fps=tech==3?S.stepfps:S.fps;
  if(now-last<1000/fps-4||!v.videoWidth)return show();last=now;
- const a=+c[2],w=Math.min(v.videoWidth,1920),h=Math.round(w/a/2)*2;
- if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h;split=ghost=0}
+ const a=+c[2],w=Math.min(v.videoWidth,Math.round(S.res*16/9)),h=Math.round(w/a/2)*2;
+ if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h;split=ghost=0;grid()}
  gl.viewport(0,0,w,h);const va=v.videoWidth/v.videoHeight;
  if(anim){const k=Math.min((now-anim.s)/anim.d,1);zoom=anim.a+(anim.b-anim.a)*k;if(k==1)anim=0}
  if(now>freeze){gl.activeTexture(33984);gl.pixelStorei(37440,true);gl.texImage2D(3553,0,6408,6408,5121,v)}
  const f=(n,x)=>gl.uniform1f(U(n),x);
  gl.uniform2f(U('crop'),Math.min(1,a/va),Math.min(1,va/a));
- f('t',(now/1000)%10);f('z',zoom);f('blur',tech==5?Math.min(speed/6000,.05):0);
- f('gr',Math.max(0,+c[4]+adj.Grain*.2));f('sat',+c[5]+adj.Colour);f('con',+c[6]+adj.Contrast*.5);f('war',+c[7]+adj.Warmth*.3);f('ex',adj.Exposure);
- f('vig',+c[8]);f('weave',+c[9]);f('lines',+c[10]);f('hal',+c[11]);f('mir',front?1:0);
- f('trail',tech==3?.6:tech==13?.75:0);f('split',split);f('ghost',ghost&&!(mr&&mr.state=='recording')?1:0);
+ f('t',(now/1000)%10);f('z',zoom*S.zoom);f('blur',tech==5?Math.min(speed*S.whip/6000,.08):0);for(const k of['holes','burn','scr','flash','slip','vhs','ap'])f(k,S[k]);f('iso',S.iso);f('asp',w/h);
+ f('gr',Math.max(0,S.grain+adj.Grain*.2));f('sat',+c[5]+adj.Colour);f('con',+c[6]+adj.Contrast*.5);f('war',+c[7]+adj.Warmth*.3);f('ex',adj.Exposure+S.ex);
+ f('vig',+c[8]);f('weave',S.shake);f('lines',+c[10]);f('hal',+c[11]);f('mir',front?1:0);
+ f('trail',tech==3||tech==13?S.trail:0);f('split',split);f('ghost',ghost&&!(mr&&mr.state=='recording')?1:0);
  gl.drawArrays(4,0,3);gl.activeTexture(33985);gl.copyTexImage2D(3553,0,6408,0,0,w,h,0);show()}
 function show(){let m=[];if(mr&&mr.state=='recording'){const s=(Date.now()-t0)/1000|0;m.push('● '+(s/60|0)+':'+String(s%60).padStart(2,'0'))}
  if(tech==4)m.push((turn|0)+'°');if(tech==9)m.push('tilt '+(roll|0)+'°');if(tech==14)m.push('off vertical '+(down|0)+'°');
  m.push(zoom.toFixed(1)+'×',tool+' '+adj[tool].toFixed(1));$('meter').textContent=m.join('   ');
  $('level').style.display=tech==9||tech==7?'block':'none';$('level').style.transform=`rotate(${-roll}deg)`}
-function info(){const c=C[cam],t=T[tech];$('info').innerHTML=`<b>${mode?t[0]:c[0]}</b>${msg||(mode?t[1]:`${c[1]}, ${c[2]}:1, ${c[3]} fps look (simulated)`)}`}
+function info(){load();const c=C[cam],t=T[tech];$('info').innerHTML=`<b>${mode?t[0]:c[0]}</b>${msg||(mode?t[1]:`${c[1]}, ${c[2]}:1, ${c[3]} fps look (simulated)`)}`}
 let timer;
 function fill(){const s=$('strip'),L=mode?T:C;s.innerHTML='';L.forEach((x,i)=>{const d=document.createElement('div');d.className='it';d.textContent=x[0];d.onclick=()=>d.scrollIntoView({inline:'center',behavior:'smooth'});s.append(d)});
  s.children[mode?tech:cam].scrollIntoView({inline:'center'});pick(mode?tech:cam)}
@@ -135,7 +153,7 @@ function pick(i){if(mode){if(tech!=i){tech=i;zoom=1;anim=0;split=ghost=turn=0;if
  [...$('strip').children].forEach((d,k)=>d.classList.toggle('on',k==i));info()}
 $('strip').onscroll=()=>{clearTimeout(timer);timer=setTimeout(()=>{const s=$('strip'),m=s.scrollLeft+s.clientWidth/2;let b=0,q=1e9;[...s.children].forEach((d,i)=>{const x=Math.abs(d.offsetLeft+56-s.offsetLeft-m);if(x<q){q=x;b=i}});pick(b)},80)};
 $('tc').onclick=()=>{mode=0;fill()};$('tt').onclick=()=>{mode=1;fill()};
-$('act').onclick=()=>{const t=T[tech],now=performance.now();if(t[2])anim={a:t[2][0],b:t[2][1],d:t[2][2],s:now};
+$('act').onclick=()=>{const t=T[tech],now=performance.now();if(t[2])anim={a:S.from,b:S.to,d:S.sec*1000,s:now};
  else if(tech==4)turn=0;else if(tech==10)freeze=now+2000;else if(tech==12){split^=1;split&&hold()}else if(tech==15){ghost^=1;ghost&&hold()}else zoom=zoom>1?1:2};
 let p;cv.onpointerdown=e=>p={x:e.clientX,y:e.clientY,v:adj[tool],n:Object.keys(adj).indexOf(tool)};
 cv.onpointermove=e=>{if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y,K=Object.keys(adj);if(!p.axis&&Math.hypot(dx,dy)>12)p.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';
@@ -149,12 +167,41 @@ async function save(blob,name){const A=window.Android;if(!A)return;A.begin(name,
 $('rec').onclick=()=>{if(mr&&mr.state=='recording'){mr.stop();$('rec').className='';return}
  if(!stream)return;const s=cv.captureStream(30);stream.getAudioTracks().forEach(x=>s.addTrack(x));
  const type=['video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
- parts=[];mr=new MediaRecorder(s,{mimeType:type,videoBitsPerSecond:24e6});mr.ondataavailable=e=>parts.push(e.data);
+ parts=[];mr=new MediaRecorder(s,{mimeType:type,videoBitsPerSecond:S.res>1080?5e7:24e6});mr.ondataavailable=e=>parts.push(e.data);
  mr.onstop=()=>{clip=new Blob(parts,{type:type.split(';')[0]});$('rev').src=URL.createObjectURL(clip);$('review').style.display='block'};
  mr.start(1000);t0=Date.now();$('rec').className='on'};
 $('save').onclick=async()=>{$('save').textContent='Saving…';await save(clip,'reel_'+Date.now()+(clip.type.includes('mp4')?'.mp4':'.webm'));$('save').textContent='Save clip';$('drop').click()};
 $('drop').onclick=()=>{$('rev').pause();$('review').style.display='none'};
 $('still').onclick=()=>cv.toBlob(b=>save(b,'still_'+Date.now()+'.jpg'),'image/jpeg',.95);
 $('flip').onclick=()=>{front=!front;open()};
+let S={res:1080},grd=0;
+const get=k=>{try{return JSON.parse(localStorage[k])}catch(e){return{}}};
+const SHOT=['from','to','sec','stepfps','trail','whip'];
+function rec(){const c=C[cam],m=T[tech][2]||[1,2,4000];return{fps:+c[3],res:+c[10]||1080,ex:0,grain:+c[4],ap:0,zoom:1,shake:+c[9],holes:0,burn:0,scr:0,flash:0,slip:0,vhs:0,iso:-1,from:m[0],to:m[1],sec:m[2]/1000,stepfps:8,trail:tech==13?.75:.6,whip:1}}
+function load(){const r=S.res;S={...rec(),...get('c'+cam),...get('t'+tech)};grd=+get('grid')||0;grid();if(stream&&(r>1080)!=(S.res>1080))open();if($('sheet').style.display=='block')panel()}
+function put(k,x){const key=SHOT.includes(k)?'t'+tech:'c'+cam,o=get(key);o[k]=x;localStorage[key]=JSON.stringify(o);S[k]=x}
+function grid(){const g=$('grid'),w=cv.width,h=cv.height;g.setAttribute('viewBox',`0 0 ${w} ${h}`);
+ const L=(a,b,c,d)=>`<path vector-effect="non-scaling-stroke" d="M${a*w} ${b*h}L${c*w} ${d*h}"/>`,V=x=>L(x,0,x,1)+L(0,x,1,x);
+ g.innerHTML=['',V(1/3)+V(2/3),V(.382)+V(.618),V(.5),L(0,0,1,1)+L(0,1,1,0),V(.25)+V(.5)+V(.75),V(.1)+V(.9)][grd]}
+function panel(){const p=$('sheet'),film=cam<16,tape=cam>15&&cam<22;p.style.setProperty('--f',film?'#f2a93b':tape?'#4fc3b0':'#8fb8ff');
+ p.innerHTML=`<button id=x>✕</button> <button id=rc>Use recommended</button><h3>${C[cam][0]}</h3>${film?'Film gate':tape?'Tape deck':'Digital menu'}`;
+ const row=(t,el)=>{const l=document.createElement('label');l.append(t,el);p.append(l)};
+ const sel=(k,t,o,cur=S[k],fn=x=>put(k,x))=>{const e=document.createElement('select');o.forEach(([n,x])=>e.add(new Option(n,x)));e.value=cur;e.onchange=()=>fn(+e.value);row(t,e)};
+ const R=rec(),range=(k,t,a,b,st)=>{const e=document.createElement('input');Object.assign(e,{type:'range',min:a,max:b,step:st,value:S[k]});const n=document.createElement('span'),show=()=>n.textContent=`${t} ${(+S[k]).toFixed(2)} (rec ${(+R[k]).toFixed(2)})`;show();e.oninput=()=>{put(k,+e.value);show()};row(n,e)};
+ sel('res','Quality',(+C[cam][10]?[480,720,1080]:[720,1080,2160]).map(x=>[x==2160?'4K':x+'p',x]),S.res,x=>{put('res',x);open()});
+ sel('fps','Frame rate',[16,18,24,25,30].map(x=>[x+' fps',x]));
+ range('ex','Exposure',-2,2,.1);range('grain','Grain',0,.4,.005);range('ap','Aperture blur',0,1,.05);range('zoom','Zoom',1,4,.1);
+ sel('iso','Keep one colour',[['Off',-1],['Red',0],['Orange',.08],['Yellow',.16],['Green',.33],['Blue',.62],['Purple',.78]]);
+ sel('grid','Grid',['Off','Thirds','Golden','Centre','Diagonals','Quarters','Safe area'].map((n,i)=>[n,i]),grd,x=>{localStorage.grid=x;grd=x;grid()});
+ const on=[['Off',0],['On',1]];
+ if(film){range('shake','Film shake',0,10,.5);sel('holes','Sprocket holes',on);sel('scr','Scratches and dust',on)}
+ sel('burn','Cigarette burns',on);sel('flash','Splice flash (flickers)',on);sel('slip','Frame slip',on);sel('vhs','Colour fringe',on);
+ if(T[tech][2]){range('from','Start zoom',1,4,.1);range('to','End zoom',1,4,.1);range('sec','Seconds',.1,15,.1)}
+ if(tech==3){range('stepfps','Step fps',4,12,1)}if(tech==3||tech==13)range('trail','Trail',0,.92,.01);if(tech==5)range('whip','Whip blur',0,3,.1);
+ $('x').onclick=()=>p.style.display='none';$('rc').onclick=()=>{delete localStorage['c'+cam];delete localStorage['t'+tech];load();open()}}
+$('studio').onclick=()=>{$('sheet').style.display='block';panel()};
+function manual(h){const m=$('man');m.innerHTML='<button>✕</button>'+h;m.style.display='block';m.querySelector('button').onclick=()=>m.style.display='none'}
+$('help').onclick=()=>manual('<h2>Manual</h2><p>Swipe the strip to preview a camera. Studio sets its quality, look and grid. Drag up or down on the picture to pick a control, sideways to change it. Red button records; review, then save. Still takes a photo. Hold the phone in landscape. Splice flash flickers: avoid it if you are light sensitive.</p><h3>Shots</h3>'+T.map(t=>`<p><b>${t[0]}</b>: ${t[1]}</p>`).join(''));
+if(!localStorage.seen){localStorage.seen=1;manual('<h2>Welcome to RetroReel</h2><p>Pick a classic camera, pick a shot, press record. Tap ? any time for the manual.</p>');setTimeout(()=>$('man').style.display='none',3000)}
 open().then(()=>{fill();requestAnimationFrame(draw)});
 </script>
